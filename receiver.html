@@ -41,6 +41,10 @@ body{padding-bottom:calc(30px + env(safe-area-inset-bottom,0px))}
 .in{width:100%;padding:14px;border:2px solid var(--l);border-radius:14px;background:var(--c);color:var(--t);font:inherit;font-size:16px}.in:focus{outline:0;border-color:var(--g)}
 .code{text-align:center;font-size:26px;letter-spacing:6px;font-weight:800;text-transform:uppercase}
 .err{color:var(--no);font-size:14px;font-weight:700;margin-top:12px}
+.ban{background:#FFF3CD;color:#7A5B00;border-radius:12px;padding:11px 12px;font-weight:800;font-size:14px;margin-bottom:12px;text-align:center}
+.tip{background:var(--okb);color:var(--ok);border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;display:flex;gap:8px;align-items:center}.tip span{flex:1}.tip button{background:none;border:0;color:inherit;font-size:18px;font-weight:800}
+.xb{width:100%;background:var(--c);color:var(--g);border:2px dashed var(--g);margin:0 0 12px}
+@media(prefers-color-scheme:dark){.xb{color:#8FD9AE;border-color:#8FD9AE}}
 .empty{text-align:center;color:var(--m);padding:44px 10px;font-size:15px;line-height:1.7}.empty big{font-size:46px;display:block}
 .off-b{background:var(--dfb);color:var(--df);border-radius:12px;padding:10px 12px;font-size:13px;font-weight:700;margin-bottom:12px}
 .sw{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;z-index:20}.sw.on{display:flex}
@@ -63,7 +67,7 @@ let DB=(qs.get('db')||LS.get('rb_db')||'').trim().replace(/\/+$/,'');
 if(qs.get('db'))LS.set('rb_db',DB);
 let CODE=(qs.get('c')||LS.get('rb_code')||'').trim().toUpperCase();
 if(qs.get('db')||qs.get('c'))try{history.replaceState(null,'',location.pathname)}catch(e){}
-let S=null,view='login',curO=null,online=true,busy=false,lastPaint='',lastOk=null,loginErr='',sheet=null,timer=null;
+let seen=null,banner='',bt=null,S=null,view='login',curO=null,online=true,busy=false,lastPaint='',lastOk=null,loginErr='',sheet=null,timer=null;
 let queue={};try{queue=JSON.parse(LS.get('rb_q')||'{}')||{}}catch(e){queue={}}
 const saveQ=()=>LS.set('rb_q',JSON.stringify(queue));
 const isP=i=>!i.st||i.st==='p';
@@ -79,8 +83,10 @@ async function api(method,body){
 function put(o,path,v){const p=path.split('/');let x=o;for(let i=0;i<p.length-1;i++)x=x[p[i]]=x[p[i]]||{};if(v===null)delete x[p[p.length-1]];else x[p[p.length-1]]=v;}
 function overlay(){
   for(const k in queue){
-    const oid=k.split('/')[1];
-    if(!(S.orders&&S.orders[oid])){delete queue[k];continue;}   // malik ne order hata diya
+    if(k.indexOf('orders/')===0){
+      const oid=k.split('/')[1];
+      if(!(S.orders&&S.orders[oid])){delete queue[k];continue;}   // malik ne order hata diya
+    }
     put(S,k,queue[k]);
   }
 }
@@ -89,7 +95,7 @@ async function sync(){
   busy=true;
   try{
     if(Object.keys(queue).length){const snap=Object.assign({},queue);await api('PATCH',snap);for(const k in snap)if(queue[k]===snap[k])delete queue[k];saveQ();}
-    S=(await api('GET'))||{};overlay();online=true;lastOk=new Date();
+    S=(await api('GET'))||{};overlay();detectNew();online=true;lastOk=new Date();
   }catch(e){online=false;}
   busy=false;paint();
 }
@@ -102,7 +108,7 @@ async function login(c){
   try{
     const d=await api('GET');
     if(!d||!d.name){loginErr='Ye code sahi nahi hai. Dobara check karein.';return paint();}
-    LS.set('rb_code',CODE);S=d;overlay();view='list';online=true;lastOk=new Date();paint();start();
+    LS.set('rb_code',CODE);S=d;seen=null;overlay();detectNew();view='list';online=true;lastOk=new Date();paint();start();
   }catch(e){loginErr='Internet check karein, phir dobara koshish karein.';paint();}
 }
 function logout(){LS.del('rb_code');LS.del('rb_q');queue={};S=null;CODE='';view='login';clearInterval(timer);paint();}
@@ -110,6 +116,32 @@ function start(){clearInterval(timer);timer=setInterval(()=>{if(!document.hidden
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 window.addEventListener('online',sync);
 
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.15;o.start();setTimeout(()=>{o.stop();a.close()},350);}catch(e){}}
+function detectNew(){
+  const ids=new Set();Object.values((S&&S.orders)||{}).forEach(o=>Object.keys(o.items||{}).forEach(k=>ids.add(k)));
+  if(seen){let n=0;ids.forEach(k=>{if(!seen.has(k))n++;});
+    if(n){banner='🔔 '+n+' nayi demand aayi hai';try{navigator.vibrate&&navigator.vibrate([250,120,250]);}catch(e){}beep();document.title='🔔 Wasooli';clearTimeout(bt);bt=setTimeout(()=>{banner='';document.title='Wasooli';paint(true);},15000);}}
+  seen=ids;
+}
+function extras(){return Object.entries((S&&S.extras)||{}).map(([id,e])=>Object.assign({id},e)).filter(e=>e.n&&Date.now()-(e.t||0)<36*36e5).sort((a,b)=>(b.t||0)-(a.t||0));}
+function openEx(){
+  const vs=[...new Set(orders().map(o=>o.vendor))];
+  $('#sh').innerHTML='<h3>➕ Bina Demand Ka Maal</h3><div style="color:var(--m);font-size:14px">Jo maal demand me nahi tha magar aaya.</div>'
+   +'<label>Saman ka naam</label><input class="in" id="xn" placeholder="Jese: Dhaniya">'
+   +'<label>Kitna aaya</label><input class="in" id="xq" placeholder="Jese: 2 Kg">'
+   +'<label>Kis vendor se (optional)</label><input class="in" id="xv" list="vl" placeholder="Vendor ka naam"><datalist id="vl">'+vs.map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist>'
+   +'<label>Note (optional)</label><input class="in" id="xt" onkeydown="if(event.key===\'Enter\')saveEx()">'
+   +'<div class="row"><button style="background:var(--l);color:var(--t)" onclick="closeSh()">Cancel</button><button style="background:var(--g);color:#fff" onclick="saveEx()">💾 Save</button></div>';
+  $('#sw').classList.add('on');setTimeout(()=>$('#xn').focus(),150);
+}
+function saveEx(){
+  const n=$('#xn').value.trim();if(!n){$('#xn').focus();return;}
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  queue['extras/'+id]={n:n,q:$('#xq').value.trim(),v:$('#xv').value.trim(),nt:$('#xt').value.trim(),by:S.name,t:Date.now()};
+  closeSh();saveQ();overlay();paint();sync();
+}
+function delEx(id){if(!confirm('Ye extra maal hata dun?'))return;queue['extras/'+id]=null;saveQ();overlay();paint();sync();}
+function closeTip(){LS.set('rb_tip','1');paint(true);}
 function orders(){
   return Object.entries((S&&S.orders)||{}).map(([id,o])=>({id,vendor:o.vendor||'Vendor',date:o.date||'',
     items:Object.entries(o.items||{}).map(([k,i])=>Object.assign({id:k},i)).sort((a,b)=>(a.o||0)-(b.o||0))}))
@@ -150,7 +182,7 @@ function paintTop(){
   t.innerHTML='<div class="top"><span class="dot'+(online?'':' off')+'"></span><b>👤 '+esc(S.name)+'<small>'+(online?'Live'+(lastOk?' • '+lastOk.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''):'Internet nahi')+'</small></b><button onclick="sync()">🔄</button><button onclick="if(confirm(\'Code badalna hai?\'))logout()">Code</button></div>';
 }
 function paint(force){
-  const sig=JSON.stringify([view,curO,S,online,loginErr,queue]);
+  const sig=JSON.stringify([view,curO,S,online,loginErr,queue,banner]);
   if(!force&&sig===lastPaint)return;lastPaint=sig;
   paintTop();const a=$('#app');
   if(view==='login'){
@@ -159,7 +191,8 @@ function paint(force){
      +'<button class="pb" id="lgb" onclick="login($(\'#cd\').value)">Shuru Karo ✅</button>'+(loginErr?'<div class="err">'+esc(loginErr)+'</div>':'')+'</div>';
     return;
   }
-  const off=!online?'<div class="off-b">📡 Internet nahi hai. Aap kaam jari rakhein'+(Object.keys(queue).length?' ('+Object.keys(queue).length+' changes save hain, net aate hi chale jayenge)':'')+'.</div>':'';
+  const bn=banner?'<div class="ban">'+esc(banner)+'</div>':'';
+  const off=bn+(!online?'<div class="off-b">📡 Internet nahi hai. Aap kaam jari rakhein'+(Object.keys(queue).length?' ('+Object.keys(queue).length+' changes save hain, net aate hi chale jayenge)':'')+'.</div>':'');
   const os=orders();
   if(view==='order'){
     const o=os.find(x=>x.id===curO);if(!o){view='list';return paint(true);}
@@ -171,17 +204,23 @@ function paint(force){
        +'<div class="btns"><button class="b-ok" onclick="ok('+a+')">✅ OK</button><button class="b-df" onclick="openRv('+a+')">✏️ Kam/Zyada</button><button class="b-no" onclick="no('+a+')">❌ Nahi</button></div></div>';});
     if(D.length){h+='<div class="h">✅ WASOOL HO CHUKA ('+D.length+')</div>';
       D.forEach(i=>{const a="'"+o.id+"','"+i.id+"'",s=i.st==='ok'?'✅ Theek aaya':i.st==='no'?'❌ Nahi aaya':'✏️ Aaya: '+esc(i.rv);
-        h+='<div class="card done"><div><b>'+esc(i.n)+'</b><small>'+s+(i.nt?' • 📝 '+esc(i.nt):'')+'</small></div><button class="undo" onclick="undo('+a+')">↩ Wapas</button></div>';});}
+        h+='<div class="card done"><div><b>'+esc(i.n)+'</b><small>'+s+(i.nt?' • 📝 '+esc(i.nt):'')+'</small></div>'+(i.by==='Malik'?'<small>Malik ne dekh liya</small>':'<button class="undo" onclick="undo('+a+')">↩ Wapas</button>')+'</div>';});}
     a.innerHTML=h;return;
   }
   const pend=os.reduce((n,o)=>n+o.items.filter(isP).length,0),open=os.filter(o=>o.items.some(isP)),fin=os.filter(o=>!o.items.some(isP));
   let h=off+'<div class="sum"><div><b>'+pend+'</b><span>Baqi items</span></div><div><b>'+open.length+'</b><span>Orders</span></div></div>';
   const card=o=>{const p=o.items.filter(isP).length,n=o.items.length;
     return '<button class="card oc" onclick="openO(\''+o.id+'\')"><div class="r"><div><b>'+esc(o.vendor)+'</b><br><small>'+fmt(o.date)+' • '+ago(o.date)+'</small></div><span class="tag'+(p?'':' ok')+'">'+(p?p+' baqi':'✅ Mukammal')+'</span></div><div class="bar"><i style="width:'+Math.round((n-p)/n*100)+'%"></i></div></button>';};
+  const standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone;
+  if(!standalone&&!LS.get('rb_tip'))h+='<div class="tip"><span>💡 Chrome menu (⋮) → <b>Add to Home screen</b> karo, phir ye app ki tarah khulega.</span><button onclick="closeTip()">✕</button></div>';
+  h+='<button class="pb xb" onclick="openEx()">➕ Bina Demand Ka Maal Likho</button>';
   if(!os.length)h+='<div class="empty"><big>📭</big>Abhi koi demand nahi aayi.<br>Malik demand bhejega to yahan nazar aayegi.</div>';
   else{if(open.length)h+='<div class="h">⏳ WASOOLI BAQI</div>'+open.map(card).join('');
     else h+='<div class="empty"><big>🎉</big>Sab wasooli mukammal!</div>';
     if(fin.length)h+='<div class="h">✅ MUKAMMAL</div>'+fin.map(card).join('');}
+  const ex=extras();
+  if(ex.length){h+='<div class="h">➕ EXTRA MAAL (AAJ)</div>';
+    ex.forEach(e=>{h+='<div class="card done"><div><b>'+esc(e.n)+(e.q?' — '+esc(e.q):'')+'</b><small>'+(e.v?esc(e.v)+' • ':'')+(e.imp?'✅ Malik tak pahunch gaya':'⏳ Bheja ja raha hai')+'</small></div>'+(e.imp?'':'<button class="undo" onclick="delEx(\''+e.id+'\')">🗑️</button>')+'</div>';});}
   a.innerHTML=h;
 }
 if(CODE&&DB){login(CODE);}
