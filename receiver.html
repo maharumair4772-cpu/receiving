@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ur">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B3D2E">
+<title>Wasooli</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&display=swap">
+<style>
+:root{--g:#0B3D2E;--bg:#F6F7F4;--c:#fff;--t:#1A1A1A;--m:#6B7280;--l:#E8EAE6;--ok:#2E7D32;--okb:#E8F5E9;--no:#D32F2F;--nob:#FFEBEE;--df:#E65100;--dfb:#FFF3E0}
+@media(prefers-color-scheme:dark){:root{--bg:#101512;--c:#1A211D;--t:#ECEFEA;--m:#9AA59E;--l:#2A332E;--okb:#1F3328;--nob:#3B1F1F;--dfb:#3A2A18;--ok:#8FD9AE;--no:#FF8A80;--df:#FFB74D}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--t);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding-bottom:calc(30px + env(safe-area-inset-bottom,0px))}
+.top{position:sticky;top:0;z-index:5;background:var(--g);color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px;display:flex;align-items:center;gap:10px}
+.top b{font-size:17px;flex:1}.top small{opacity:.8;font-size:12px;display:block;font-weight:400}
+.top button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700}
+.dot{width:9px;height:9px;border-radius:50%;background:#6EE7A0;flex:none}.dot.off{background:#FFB74D}
+.wrap{padding:14px;max-width:560px;margin:0 auto}
+.card{background:var(--c);border:1px solid var(--l);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.sum{display:flex;gap:10px;margin-bottom:12px}.sum div{flex:1;background:var(--g);color:#fff;border-radius:14px;padding:12px;text-align:center}.sum b{display:block;font-size:24px}.sum span{font-size:12px;opacity:.85}
+.oc{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.oc .r{display:flex;justify-content:space-between;align-items:center;gap:8px}.oc b{font-size:16px}.oc small{color:var(--m)}
+.bar{height:6px;background:var(--l);border-radius:9px;margin-top:10px;overflow:hidden}.bar i{display:block;height:100%;background:#2E7D32;border-radius:9px}
+.tag{font-size:12px;font-weight:800;padding:3px 9px;border-radius:20px;background:var(--dfb);color:var(--df);white-space:nowrap}.tag.ok{background:var(--okb);color:var(--ok)}
+.h{font-size:13px;font-weight:800;color:var(--m);margin:16px 2px 8px}
+.it .n{font-size:17px;font-weight:800}.it .u{font-family:'Noto Nastaliq Urdu',serif;font-size:16px;color:var(--g);direction:rtl;text-align:left;line-height:1.9}
+@media(prefers-color-scheme:dark){.it .u{color:#8FD9AE}}
+.it .q{margin:6px 0 12px;font-size:14px;color:var(--m)}.it .q b{color:var(--t);font-size:16px}
+.btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.btns button,.pb{border:0;border-radius:12px;min-height:48px;font:inherit;font-weight:800;font-size:14px;cursor:pointer}.btns button{font-size:13px;padding:0 4px;white-space:nowrap}
+.b-ok{background:var(--okb);color:var(--ok)}.b-df{background:var(--dfb);color:var(--df)}.b-no{background:var(--nob);color:var(--no)}
+.btns button:active{transform:scale(.97)}
+.done{display:flex;align-items:center;gap:10px;padding:11px 14px}.done div{flex:1;min-width:0}.done b{display:block;font-size:15px}.done small{color:var(--m)}
+.undo{background:var(--l);color:var(--t);border:0;border-radius:10px;padding:9px 12px;font-weight:700;font-size:13px}
+.back{background:none;border:0;color:var(--g);font-weight:800;font-size:15px;padding:4px 0 10px;cursor:pointer}
+@media(prefers-color-scheme:dark){.back{color:#8FD9AE}}
+.pb{width:100%;background:var(--g);color:#fff;margin-top:10px}
+.login{text-align:center;padding-top:40px}.login .logo{font-size:54px}.login h1{margin:6px 0 4px;font-size:24px;color:var(--g)}.login p{color:var(--m);margin:0 0 22px}
+@media(prefers-color-scheme:dark){.login h1{color:#8FD9AE}}
+.in{width:100%;padding:14px;border:2px solid var(--l);border-radius:14px;background:var(--c);color:var(--t);font:inherit;font-size:16px}.in:focus{outline:0;border-color:var(--g)}
+.code{text-align:center;font-size:26px;letter-spacing:6px;font-weight:800;text-transform:uppercase}
+.err{color:var(--no);font-size:14px;font-weight:700;margin-top:12px}
+.empty{text-align:center;color:var(--m);padding:44px 10px;font-size:15px;line-height:1.7}.empty big{font-size:46px;display:block}
+.off-b{background:var(--dfb);color:var(--df);border-radius:12px;padding:10px 12px;font-size:13px;font-weight:700;margin-bottom:12px}
+.sw{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;z-index:20}.sw.on{display:flex}
+.sh{background:var(--c);width:100%;max-width:560px;margin:0 auto;border-radius:20px 20px 0 0;padding:18px;padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))}
+.sh h3{margin:0 0 2px}.sh label{display:block;font-size:12px;font-weight:800;color:var(--m);margin:12px 0 5px}.sh .in{padding:12px}
+.sh .row{display:flex;gap:8px;margin-top:14px}.sh .row button{flex:1;border:0;border-radius:12px;min-height:48px;font:inherit;font-weight:800;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="top"></div>
+<div class="wrap" id="app"></div>
+<div class="sw" id="sw"><div class="sh" id="sh"></div></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const qs=new URLSearchParams(location.search);
+let DB=(qs.get('db')||LS.get('rb_db')||'').trim().replace(/\/+$/,'');
+if(qs.get('db'))LS.set('rb_db',DB);
+let CODE=(qs.get('c')||LS.get('rb_code')||'').trim().toUpperCase();
+if(qs.get('db')||qs.get('c'))try{history.replaceState(null,'',location.pathname)}catch(e){}
+let S=null,view='login',curO=null,online=true,busy=false,lastPaint='',lastOk=null,loginErr='',sheet=null,timer=null;
+let queue={};try{queue=JSON.parse(LS.get('rb_q')||'{}')||{}}catch(e){queue={}}
+const saveQ=()=>LS.set('rb_q',JSON.stringify(queue));
+const isP=i=>!i.st||i.st==='p';
+
+async function api(method,body){
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),15000);
+  try{
+    const r=await fetch(DB+'/rb/'+CODE+'.json',{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal:ac.signal});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return await r.json();
+  }finally{clearTimeout(to);}
+}
+function put(o,path,v){const p=path.split('/');let x=o;for(let i=0;i<p.length-1;i++)x=x[p[i]]=x[p[i]]||{};if(v===null)delete x[p[p.length-1]];else x[p[p.length-1]]=v;}
+function overlay(){
+  for(const k in queue){
+    const oid=k.split('/')[1];
+    if(!(S.orders&&S.orders[oid])){delete queue[k];continue;}   // malik ne order hata diya
+    put(S,k,queue[k]);
+  }
+}
+async function sync(){
+  if(busy||!CODE||view==='login')return;
+  busy=true;
+  try{
+    if(Object.keys(queue).length){const snap=Object.assign({},queue);await api('PATCH',snap);for(const k in snap)if(queue[k]===snap[k])delete queue[k];saveQ();}
+    S=(await api('GET'))||{};overlay();online=true;lastOk=new Date();
+  }catch(e){online=false;}
+  busy=false;paint();
+}
+async function login(c){
+  CODE=String(c||'').trim().toUpperCase();loginErr='';view='login';
+  paint();
+  if(!DB){loginErr='Ye link purana hai. Malik se naya link mangwayen.';return paint();}
+  if(CODE.length<4){loginErr='Apna code likhein.';return paint();}
+  $('#lgb')&&($('#lgb').textContent='Check ho raha hai...');
+  try{
+    const d=await api('GET');
+    if(!d||!d.name){loginErr='Ye code sahi nahi hai. Dobara check karein.';return paint();}
+    LS.set('rb_code',CODE);S=d;overlay();view='list';online=true;lastOk=new Date();paint();start();
+  }catch(e){loginErr='Internet check karein, phir dobara koshish karein.';paint();}
+}
+function logout(){LS.del('rb_code');LS.del('rb_q');queue={};S=null;CODE='';view='login';clearInterval(timer);paint();}
+function start(){clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)sync()},8000);}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+window.addEventListener('online',sync);
+
+function orders(){
+  return Object.entries((S&&S.orders)||{}).map(([id,o])=>({id,vendor:o.vendor||'Vendor',date:o.date||'',
+    items:Object.entries(o.items||{}).map(([k,i])=>Object.assign({id:k},i)).sort((a,b)=>(a.o||0)-(b.o||0))}))
+    .filter(o=>o.items.length).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+}
+function ago(d){const x=new Date(),tz=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'),n=Math.round((new Date(tz)-new Date(d))/864e5);return n<=0?'Aaj':n===1?'Kal':n+' din pehle';}
+function fmt(d){const p=String(d).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:d;}
+
+function setItem(oid,iid,st,rv,nt){
+  const b='orders/'+oid+'/items/'+iid+'/',t=Date.now();
+  Object.assign(queue,{[b+'st']:st,[b+'rv']:rv||null,[b+'nt']:nt||null,[b+'by']:S.name,[b+'t']:t});
+  saveQ();overlay();paint();sync();
+}
+function ok(oid,iid){setItem(oid,iid,'ok')}
+function no(oid,iid){setItem(oid,iid,'no')}
+function undo(oid,iid){setItem(oid,iid,'p')}
+function openRv(oid,iid){
+  const i=S.orders[oid].items[iid];sheet={oid,iid};
+  $('#sh').innerHTML='<h3>✏️ '+esc(i.n)+'</h3><div style="color:var(--m);font-size:14px">Mangwaya tha: <b>'+esc(i.q||'—')+'</b></div>'
+   +'<label>Asal me kitna aaya?</label><input class="in" id="rv" value="'+esc(i.rv||i.q||'')+'" placeholder="Jese: 6 Kg" onkeydown="if(event.key===\'Enter\')saveRv()">'
+   +'<label>Note (zaroorat ho to)</label><input class="in" id="rn" value="'+esc(i.nt||'')+'" placeholder="Optional">'
+   +'<div class="row"><button style="background:var(--l);color:var(--t)" onclick="closeSh()">Cancel</button><button style="background:var(--g);color:#fff" onclick="saveRv()">💾 Save</button></div>';
+  $('#sw').classList.add('on');setTimeout(()=>{const e=$('#rv');e.focus();e.select();},150);
+}
+function saveRv(){
+  const v=$('#rv').value.trim();if(!v){$('#rv').focus();return;}
+  const s=sheet;closeSh();setItem(s.oid,s.iid,'rv',v,$('#rn')?$('#rn').value.trim():'');
+}
+function closeSh(){$('#sw').classList.remove('on');sheet=null;}
+$('#sw').addEventListener('click',e=>{if(e.target.id==='sw')closeSh()});
+function openO(id){curO=id;view='order';scrollTo(0,0);paint(true);}
+function back(){view='list';curO=null;paint(true);}
+
+function paintTop(){
+  const t=$('#top');
+  if(view==='login'){t.innerHTML='<div class="top"><b>📥 Wasooli</b></div>';return;}
+  const n=Object.keys(queue).length;
+  t.innerHTML='<div class="top"><span class="dot'+(online?'':' off')+'"></span><b>👤 '+esc(S.name)+'<small>'+(online?'Live'+(lastOk?' • '+lastOk.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''):'Internet nahi')+'</small></b><button onclick="sync()">🔄</button><button onclick="if(confirm(\'Code badalna hai?\'))logout()">Code</button></div>';
+}
+function paint(force){
+  const sig=JSON.stringify([view,curO,S,online,loginErr,queue]);
+  if(!force&&sig===lastPaint)return;lastPaint=sig;
+  paintTop();const a=$('#app');
+  if(view==='login'){
+    a.innerHTML='<div class="login"><div class="logo">📥</div><h1>Wasooli</h1><p>Apna code likhein jo malik ne diya hai</p>'
+     +'<input class="in code" id="cd" maxlength="10" autocomplete="off" autocapitalize="characters" placeholder="CODE" value="'+esc(CODE)+'" onkeydown="if(event.key===\'Enter\')login(this.value)">'
+     +'<button class="pb" id="lgb" onclick="login($(\'#cd\').value)">Shuru Karo ✅</button>'+(loginErr?'<div class="err">'+esc(loginErr)+'</div>':'')+'</div>';
+    return;
+  }
+  const off=!online?'<div class="off-b">📡 Internet nahi hai. Aap kaam jari rakhein'+(Object.keys(queue).length?' ('+Object.keys(queue).length+' changes save hain, net aate hi chale jayenge)':'')+'.</div>':'';
+  const os=orders();
+  if(view==='order'){
+    const o=os.find(x=>x.id===curO);if(!o){view='list';return paint(true);}
+    const P=o.items.filter(isP),D=o.items.filter(i=>!isP(i));
+    let h=off+'<button class="back" onclick="back()">← Wapas</button><div style="margin:0 2px 10px"><b style="font-size:19px">'+esc(o.vendor)+'</b><div style="color:var(--m);font-size:13px">'+fmt(o.date)+' • '+ago(o.date)+' • '+P.length+' baqi</div></div>';
+    if(!P.length)h+='<div class="empty"><big>🎉</big>Is order ka sab maal wasool ho gaya</div>';
+    P.forEach(i=>{const a="'"+o.id+"','"+i.id+"'";
+      h+='<div class="card it"><div class="n">'+esc(i.n)+'</div>'+(i.u?'<div class="u">'+esc(i.u)+'</div>':'')+'<div class="q">Mangwaya: <b>'+esc(i.q||'—')+'</b></div>'
+       +'<div class="btns"><button class="b-ok" onclick="ok('+a+')">✅ OK</button><button class="b-df" onclick="openRv('+a+')">✏️ Kam/Zyada</button><button class="b-no" onclick="no('+a+')">❌ Nahi</button></div></div>';});
+    if(D.length){h+='<div class="h">✅ WASOOL HO CHUKA ('+D.length+')</div>';
+      D.forEach(i=>{const a="'"+o.id+"','"+i.id+"'",s=i.st==='ok'?'✅ Theek aaya':i.st==='no'?'❌ Nahi aaya':'✏️ Aaya: '+esc(i.rv);
+        h+='<div class="card done"><div><b>'+esc(i.n)+'</b><small>'+s+(i.nt?' • 📝 '+esc(i.nt):'')+'</small></div><button class="undo" onclick="undo('+a+')">↩ Wapas</button></div>';});}
+    a.innerHTML=h;return;
+  }
+  const pend=os.reduce((n,o)=>n+o.items.filter(isP).length,0),open=os.filter(o=>o.items.some(isP)),fin=os.filter(o=>!o.items.some(isP));
+  let h=off+'<div class="sum"><div><b>'+pend+'</b><span>Baqi items</span></div><div><b>'+open.length+'</b><span>Orders</span></div></div>';
+  const card=o=>{const p=o.items.filter(isP).length,n=o.items.length;
+    return '<button class="card oc" onclick="openO(\''+o.id+'\')"><div class="r"><div><b>'+esc(o.vendor)+'</b><br><small>'+fmt(o.date)+' • '+ago(o.date)+'</small></div><span class="tag'+(p?'':' ok')+'">'+(p?p+' baqi':'✅ Mukammal')+'</span></div><div class="bar"><i style="width:'+Math.round((n-p)/n*100)+'%"></i></div></button>';};
+  if(!os.length)h+='<div class="empty"><big>📭</big>Abhi koi demand nahi aayi.<br>Malik demand bhejega to yahan nazar aayegi.</div>';
+  else{if(open.length)h+='<div class="h">⏳ WASOOLI BAQI</div>'+open.map(card).join('');
+    else h+='<div class="empty"><big>🎉</big>Sab wasooli mukammal!</div>';
+    if(fin.length)h+='<div class="h">✅ MUKAMMAL</div>'+fin.map(card).join('');}
+  a.innerHTML=h;
+}
+if(CODE&&DB){login(CODE);}
+else paint();
+</script>
+</body>
+</html>
