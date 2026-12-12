@@ -114,13 +114,13 @@ async function sync(force){
     if(now-lastHB>30000||Object.keys(snap).length){snap.seen=now;}
     if(Object.keys(snap).length){await api(CODE,'PATCH',snap);lastHB=now;for(const k in snap)if(queue[k]===snap[k])delete queue[k];saveQ();}
     const [d,t0]=await Promise.all([api(CODE),api(CODE+'_pub/t').catch(()=>null)]);
-    if(!d||!d.name){S=null;view='gone';online=true;busy=false;return paint();}
+    if(!d||!d.name){S=null;view='gone';online=true;busy=false;return paintBg();}
     S=d;overlay();detectNew();
     const pp=perm();
     if(pp.rates||pp.send||pp.list||pp.best||pp.rec||pp.vendor){const t=t0;if(t&&(force||t!==pt||!P)){P=await api(CODE+'_pub');pt=t;LS.set('tm_pub',JSON.stringify(P))}}
     online=true;lastOk=new Date();LS.set('tm_s',JSON.stringify(S));
   }catch(e){online=false}
-  busy=false;paint();
+  busy=false;paintBg();
 }
 async function login(c){
   CODE=String(c||'').trim().toUpperCase();loginErr='';
@@ -141,13 +141,17 @@ function beep(){try{const a=new(window.AudioContext||window.webkitAudioContext)(
 function detectNew(){
   const ids=new Set();Object.values((S&&S.orders)||{}).forEach(o=>Object.keys(o.items||{}).forEach(k=>ids.add(k)));
   if(seen&&perm().recv){let n=0;ids.forEach(k=>{if(!seen.has(k))n++});
-    if(n){banner='🔔 '+n+' nayi demand aayi hai';try{navigator.vibrate&&navigator.vibrate([250,120,250])}catch(e){}beep();clearTimeout(bt);bt=setTimeout(()=>{banner='';paint()},15000)}}
+    if(n){banner='🔔 '+n+' nayi demand aayi hai';try{navigator.vibrate&&navigator.vibrate([250,120,250])}catch(e){}beep();clearTimeout(bt);bt=setTimeout(()=>{banner='';paintBg()},15000)}}
   seen=ids;
 }
 const orders=()=>Object.entries((S&&S.orders)||{}).map(([id,o])=>({id,vendor:o.vendor||'Vendor',date:o.date||'',items:Object.entries(o.items||{}).map(([k,i])=>Object.assign({id:k},i)).sort((a,b)=>(a.o||0)-(b.o||0))})).filter(o=>o.items.length).sort((a,b)=>a.date<b.date?-1:1);
 const extras=()=>Object.entries((S&&S.extras)||{}).map(([id,e])=>Object.assign({id},e)).filter(e=>e.n&&Date.now()-(e.t||0)<36*36e5).sort((a,b)=>(b.t||0)-(a.t||0));
 
 /* ---- actions ---- */
+let pendP=false;
+const typing=()=>{const a=document.activeElement,ap=document.querySelector('#app');return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&ap&&ap.contains(a))};
+function paintBg(){if(typing()){pendP=true;return}paint()}
+document.addEventListener('focusout',()=>{if(pendP)setTimeout(()=>{if(!typing()){pendP=false;paint()}},350)});
 function setItem(oid,iid,st,rv,nt){const b='orders/'+oid+'/items/'+iid+'/';Object.assign(queue,{[b+'st']:st,[b+'rv']:rv||null,[b+'nt']:nt||null,[b+'by']:S.name,[b+'t']:Date.now()});saveQ();overlay();paint();sync()}
 const ok=(o,i)=>setItem(o,i,'ok'),no=(o,i)=>setItem(o,i,'no'),undo=(o,i)=>setItem(o,i,'p');
 function fitVV(){const v=window.visualViewport,s=$('#sw');if(!v||!s)return;s.style.top=v.offsetTop+'px';s.style.height=v.height+'px';s.style.bottom='auto'}
@@ -191,6 +195,7 @@ function doSend(){
   const ks=Object.keys(draft),items={};ks.forEach((k,n)=>items[k]={n:draft[k].n,u:draft[k].u,q:draft[k].q||'',o:n,st:'p'});
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,5);
   queue['sent/'+id]={vendor:'',date:today(),items,by:S.name,t:Date.now()};
+  rememberLast(id,0,'',ks.map(k=>({k,n:draft[k].n,u:draft[k].u,q:String(draft[k].q||'')})));
   draft={};saveD();saveQ();closeSh();banner='✅ Demand Head ko bhej di gayi';clearTimeout(bt);bt=setTimeout(()=>{banner='';paint()},4000);paint();sync();
 }
 
@@ -249,11 +254,25 @@ function chkList(){
   return {v:(P.vendors||[])[+vi],ks};
 }
 function doPic(){const r=chkList();if(!r)return;sharePic(r.v,r.ks.map(k=>({n:draft[k].n,u:draft[k].u,q:String(draft[k].q).trim()})))}
+function rememberLast(id,w,vendor,list){LS.set('tm_last',JSON.stringify({id,w,vendor,list,t:Date.now()}))}
+function undoLast(){
+  const L=J('tm_last',null);if(!L)return;
+  if(!confirm('Yeh demand wapas List mein aa jayegi taake aap theek kar saken. Agar Head item receive kar chuka ho to wapas nahi hogi. Jari rakhein?'))return;
+  if(queue['sent/'+L.id])delete queue['sent/'+L.id];else queue['sent/'+L.id+'/x']=1;
+  (L.list||[]).forEach(d=>{draft[d.k]={n:d.n,u:d.u||'',q:d.q||''}});
+  if(L.w&&P&&P.vendors){const i=P.vendors.findIndex(v=>v.n===L.vendor);if(i>=0)lvSel=String(i)}
+  LS.del('tm_last');saveD();saveQ();banner='↩ Demand wapas List mein aa gayi, theek kar ke dobara bhejein';clearTimeout(bt);bt=setTimeout(()=>{banner='';paintBg()},5000);setTab('list');sync();
+}
+function lastCard(){
+  const L=J('tm_last',null);if(!L||Date.now()-L.t>216e5)return '';
+  return '<div class="card" style="border-color:var(--g)"><div class="sub">Pichli save ki hui demand'+(L.vendor?' • '+esc(L.vendor):'')+' ('+(L.list||[]).length+' items)</div><button class="pb" style="background:var(--l);color:var(--t);margin-top:6px" onclick="undoLast()">↩ Wapas Lo / Edit Karo</button></div>';
+}
 function doWas(){
   const r=chkList();if(!r)return;const items={};
   r.ks.forEach((k,n)=>items[k]={n:draft[k].n,u:draft[k].u,q:String(draft[k].q).trim(),o:n,st:'p'});
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,5);
   queue['sent/'+id]={vendor:r.v.n,date:today(),items,by:S.name,t:Date.now(),w:1};
+  rememberLast(id,1,r.v.n,r.ks.map(k=>({k,n:draft[k].n,u:draft[k].u,q:String(draft[k].q)})));
   draft={};lvSel='';saveD();saveQ();banner='✅ Wasooli ke liye save ho gaya. Head ko ittila de di gayi';clearTimeout(bt);bt=setTimeout(()=>{banner='';paint()},4000);paint();sync();
 }
 /* ---- paint ---- */
@@ -295,8 +314,8 @@ function rmD(k){delete draft[k];saveD();paint()}
 function clrD(){if(confirm('Poori list saaf karni hai?')){draft={};saveD();paint()}}
 function pList(){
   const ks=Object.keys(draft),L=perm().list,Sd=perm().send;
-  if(!ks.length)return '<div class="empty"><big>🛒</big>List khali hai<br>Items tab se item chunein</div>';
-  let h='<div class="h">🛒 DEMAND LIST ('+ks.length+')</div>';
+  if(!ks.length)return lastCard()+'<div class="empty"><big>🛒</big>List khali hai<br>Items tab se item chunein</div>';
+  let h=lastCard()+'<div class="h">🛒 DEMAND LIST ('+ks.length+')</div>';
   ks.forEach(k=>{const d=draft[k];h+='<div class="card ic"><div class="row" style="align-items:center;gap:8px"><div style="min-width:0;flex:1"><b>'+esc(d.n)+'</b>'+(d.u?'<span class="ur">'+esc(d.u)+'</span>':'')+'</div><input class="qi" value="'+esc(d.q)+'" placeholder="Qty / Wazan" oninput="setQ(\''+k+'\',this.value)"><button class="undo" onclick="rmD(\''+k+'\')">✕</button></div></div>'});
   if(L)h+='<div class="card"><label style="font-size:13px;font-weight:700">Vendor</label><select class="in" id="lv" onchange="lvSel=this.value"><option value="">-- Vendor chuniye --</option>'+((P&&P.vendors)||[]).map((v,i)=>'<option value="'+i+'"'+(String(i)===lvSel?' selected':'')+'>'+esc(v.n)+(v.ph?' - '+esc(v.ph):'')+'</option>').join('')+'</select>'
    +'<button class="pb" style="background:#25D366;color:#fff" onclick="doPic()">📷 Picture Bhejo - WhatsApp</button><div class="sub" style="margin:6px 0 10px">Picture banane se demand Wasooli mein nahi jati. List waisi hi rehti hai, aap theek kar ke dobara bana saktay hain.</div>'
