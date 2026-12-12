@@ -117,7 +117,7 @@ async function sync(force){
     S=d;overlay();detectNew();
     const pp=perm();
     if(pp.rates||pp.send||pp.best||pp.rec||pp.vendor){const t=await api(CODE+'_pub/t');if(t&&(force||t!==pt||!P)){P=await api(CODE+'_pub');pt=t;LS.set('tm_pub',JSON.stringify(P))}}
-    online=true;lastOk=new Date();
+    online=true;lastOk=new Date();LS.set('tm_s',JSON.stringify(S));
   }catch(e){online=false}
   busy=false;paint();
 }
@@ -127,10 +127,10 @@ async function login(c){
   if(CODE.length<4)return fail('Apna code likhein.');
   try{const d=await api(CODE);if(!d||!d.name)return fail('Ye code sahi nahi hai. Dobara check karein.');
     LS.set('tm_code',CODE);S=d;seen=null;view='main';overlay();detectNew();paint();start();sync(true)}
-  catch(e){fail('Internet check karein, phir dobara koshish karein.')}
+  catch(e){const c=J('tm_s',null);if(c&&c.name&&LS.get('tm_code')===CODE){S=c;view='main';online=false;overlay();paint();start()}else fail('Internet check karein, phir dobara koshish karein.')}
 }
 function fail(m){loginErr=m;paint()}
-function logout(){['tm_code','tm_q','tm_pub','tm_draft'].forEach(LS.del);queue={};draft={};S=null;P=null;CODE='';view='login';clearInterval(timer);paint()}
+function logout(){['tm_code','tm_q','tm_pub','tm_draft','tm_s'].forEach(LS.del);queue={};draft={};S=null;P=null;CODE='';view='login';clearInterval(timer);paint()}
 function start(){clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)sync()},8000)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});addEventListener('online',()=>sync());
 
