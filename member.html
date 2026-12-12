@@ -96,7 +96,7 @@ const fmt=d=>{const p=String(d).split('-');return p.length===3?p[2]+'/'+p[1]+'/'
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const ago=d=>{const n=Math.round((new Date(today())-new Date(d))/864e5);return n<=0?'Aaj':n===1?'Kal':n+' din pehle'};
 const perm=()=>(S&&S.perm)||{};
-const TABS=[['items','📦','Items',p=>p.rates||p.send],['best','🏆','Best',p=>p.best],['recv','📥','Wasooli',p=>p.recv],['rec','🗂️','Record',p=>p.rec],['vendor','👤','Vendors',p=>p.vendor]];
+const TABS=[['items','📦','Items',p=>p.rates||p.send||p.list],['best','🏆','Best',p=>p.best],['recv','📥','Wasooli',p=>p.recv],['rec','🗂️','Record',p=>p.rec],['vendor','👤','Vendors',p=>p.vendor]];
 const tabs=()=>S?TABS.filter(t=>t[3](perm())):[];
 
 async function api(path,method,body){
@@ -116,7 +116,7 @@ async function sync(force){
     if(!d||!d.name){S=null;view='gone';online=true;busy=false;return paint();}
     S=d;overlay();detectNew();
     const pp=perm();
-    if(pp.rates||pp.send||pp.best||pp.rec||pp.vendor){const t=await api(CODE+'_pub/t');if(t&&(force||t!==pt||!P)){P=await api(CODE+'_pub');pt=t;LS.set('tm_pub',JSON.stringify(P))}}
+    if(pp.rates||pp.send||pp.list||pp.best||pp.rec||pp.vendor){const t=await api(CODE+'_pub/t');if(t&&(force||t!==pt||!P)){P=await api(CODE+'_pub');pt=t;LS.set('tm_pub',JSON.stringify(P))}}
     online=true;lastOk=new Date();LS.set('tm_s',JSON.stringify(S));
   }catch(e){online=false}
   busy=false;paint();
@@ -181,13 +181,74 @@ function openSend(){
   const ks=Object.keys(draft);if(!ks.length)return;
   openSh('<h3>📤 Demand Bhejo</h3><div class="sub">'+ks.length+(ks.length>1?' items':' item')+' select kiye gaye • Har item ki quantity ya wazan likhein</div>'
    +ks.map(k=>'<div class="row" style="align-items:center;margin-top:8px"><b style="font-size:14px;flex:1">'+esc(draft[k].n)+'</b><input class="qi" value="'+esc(draft[k].q)+'" placeholder="Qty / Wazan (jaise 2 Kg)" oninput="setQ(\''+k+'\',this.value)"></div>').join('')
-   +'<div class="r2"><button style="background:var(--l);color:var(--t)" onclick="closeSh()">Wapas</button><button style="background:var(--g);color:#fff" onclick="doSend()">📤 Bhejo</button></div>');
+   +(perm().list?'<label style="margin-top:12px;display:block">Vendor</label><select class="in" id="lv"><option value="">-- Vendor chuniye --</option>'+((P&&P.vendors)||[]).map((v,i)=>'<option value="'+i+'">'+esc(v.n)+(v.ph?' - '+esc(v.ph):'')+'</option>').join('')+'</select><button class="pb" style="background:#25D366;color:#fff;margin-top:6px" onclick="doList(1)">📷 Picture Bhejo - WhatsApp</button><div class="r2"><button style="background:var(--l);color:var(--t)" onclick="closeSh()">Wapas</button><button style="background:var(--g);color:#fff" onclick="doList(0)">📌 Wasooli Ke Liye Save</button></div>'+(perm().send?'<button class="pb" style="background:var(--l);color:var(--t);margin-top:8px" onclick="doSend()">📤 Head Ko Bhejo</button>':'')
+   :'<div class="r2"><button style="background:var(--l);color:var(--t)" onclick="closeSh()">Wapas</button><button style="background:var(--g);color:#fff" onclick="doSend()">📤 Bhejo</button></div>'));
 }
 function doSend(){
   const ks=Object.keys(draft),items={};ks.forEach((k,n)=>items[k]={n:draft[k].n,u:draft[k].u,q:draft[k].q||'',o:n,st:'p'});
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,5);
   queue['sent/'+id]={vendor:'',date:today(),items,by:S.name,t:Date.now()};
   draft={};saveD();saveQ();closeSh();banner='✅ Demand Head ko bhej di gayi';clearTimeout(bt);bt=setTimeout(()=>{banner='';paint()},4000);paint();sync();
+}
+
+const cph=p=>{p=String(p||'').replace(/[^\d]/g,'');if(p.startsWith('00'))p=p.slice(2);else if(p.startsWith('0'))p='92'+p.slice(1);return p};
+const isUr=t=>/[\u0600-\u06FF]/.test(t||'');
+function genPic(vn,items,by){
+  const W=900,pad=28,rowH=104,headH=164,infoH=96,thH=64,footH=200,H=headH+infoH+thH+items.length*rowH+footH,S2=(H*2>8000)?1:2;
+  const cv=document.createElement('canvas');cv.width=W*S2;cv.height=H*S2;
+  const ctx=cv.getContext('2d');ctx.scale(S2,S2);ctx.textBaseline='middle';
+  const UR='"Noto Nastaliq Urdu","UrduLocal","Jameel Noori Nastaleeq",serif',EN='Arial,sans-serif';
+  const txt=(t,x,y,font,color,align,dir)=>{ctx.font=font;ctx.fillStyle=color;ctx.textAlign=align;ctx.direction=dir||'ltr';ctx.fillText(t,x,y)};
+  const fit=(t,maxW,size,weight,fam)=>{let s=size;ctx.font=weight+' '+s+'px '+fam;while(ctx.measureText(t).width>maxW&&s>14){s-=2;ctx.font=weight+' '+s+'px '+fam}return s};
+  const rr=(x,y,w,h,r,fill,stroke)=>{ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke()}};
+  const dateStr=new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+  ctx.fillStyle='#FFFFFF';ctx.fillRect(0,0,W,H);
+  let g=ctx.createLinearGradient(0,0,W,headH);g.addColorStop(0,'#0B3D2E');g.addColorStop(1,'#14604A');ctx.fillStyle=g;ctx.fillRect(0,0,W,headH);
+  ctx.fillStyle='#C9A227';ctx.fillRect(0,headH,W,6);
+  txt('ڈیمانڈ لسٹ',W/2,78,'700 54px '+UR,'#FFFFFF','center','rtl');
+  txt('DEMAND LIST  •  '+dateStr,W/2,138,'700 22px '+EN,'#FFD966','center');
+  let y=headH+26,cw=(W-pad*2-14)/2;
+  rr(pad,y,cw,62,12,'#F6F7F4','#E3E6E0');rr(pad+cw+14,y,cw,62,12,'#F6F7F4','#E3E6E0');
+  txt('VENDOR',pad+18,y+18,'700 14px '+EN,'#8A8F88','left');
+  fit(vn||'—',cw-36,24,'800',EN);txt(vn||'—',pad+18,y+42,ctx.font,'#0B3D2E','left');
+  txt('TOTAL ITEMS',pad+cw+32,y+18,'700 14px '+EN,'#8A8F88','left');txt(String(items.length),pad+cw+32,y+42,'800 26px '+EN,'#0B3D2E','left');
+  y=headH+infoH;ctx.fillStyle='#0B3D2E';ctx.fillRect(pad,y,W-pad*2,thH);
+  txt('آئٹم  /  ITEM',W-pad-16,y+thH/2,'700 22px '+UR,'#FFFFFF','right','rtl');
+  txt('مقدار  /  QTY',pad+116,y+thH/2,'700 22px '+UR,'#FFFFFF','center','rtl');
+  y+=thH;const qW=230;
+  items.forEach((b,i)=>{
+    let top=y+i*rowH;ctx.fillStyle=i%2===0?'#FFFFFF':'#F8F9F7';ctx.fillRect(pad,top,W-pad*2,rowH);
+    ctx.fillStyle='#ECEEEA';ctx.fillRect(pad,top+rowH-1,W-pad*2,1);
+    rr(pad+10,top+14,qW-20,rowH-28,10,'#FFF8E1','#E8D48A');
+    let q=(b.q||'').trim();
+    if(q){fit(q,qW-44,28,'800',EN);txt(q,pad+qW/2,top+rowH/2+1,ctx.font,'#0B3D2E','center')}else txt('—',pad+qW/2,top+rowH/2,'700 28px '+EN,'#BBBBBB','center');
+    let nx=W-pad-22,maxW=W-pad*2-qW-56,nm=(b.n||'').trim(),ur=(b.u||'').trim();
+    if(isUr(nm)){fit(nm,maxW,36,'700',UR);txt(nm,nx,top+rowH/2+2,ctx.font,'#111111','right','rtl')}
+    else if(ur&&isUr(ur)){fit(nm,maxW,28,'800',EN);txt(nm,nx,top+34,ctx.font,'#111111','right');fit(ur,maxW,24,'700',UR);txt(ur,nx,top+76,ctx.font,'#8A8F88','right','rtl')}
+    else{fit(nm,maxW,28,'800',EN);txt(nm,nx,top+rowH/2,ctx.font,'#111111','right')}
+  });
+  y+=items.length*rowH;ctx.fillStyle='#0B3D2E';ctx.fillRect(pad,y,W-pad*2,3);
+  y+=60;txt('السلام علیکم! براہِ کرم یہ سامان بھیج دیں۔ شکریہ',W/2,y,'700 28px '+UR,'#0B3D2E','center','rtl');
+  y+=70;ctx.fillStyle='#C9A227';ctx.fillRect(W/2-30,y,60,4);txt('Demand by '+by,W/2,y+34,'600 18px '+EN,'#999999','center');
+  return cv;
+}
+async function sharePic(v,list){
+  try{const cv=genPic(v.n,list,S.name),blob=await new Promise(r=>cv.toBlob(r,'image/png')),fn='Demand-'+v.n+'-'+today()+'.png',file=new File([blob],fn,{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Demand'});return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;a.click();
+    window.open('https://wa.me/'+cph(v.ph)+'?text='+encodeURIComponent('Demand list - '+v.n),'_blank');
+  }catch(e){}
+}
+function doList(pic){
+  const ks=Object.keys(draft),vi=$('#lv')?$('#lv').value:'';
+  if(vi==='')return alert('Pehle vendor chuniye');
+  if(ks.some(k=>!String(draft[k].q||'').trim()))return alert('Har item ki quantity ya wazan likhein');
+  const v=(P.vendors||[])[+vi],items={},list=ks.map(k=>({n:draft[k].n,u:draft[k].u,q:String(draft[k].q).trim()}));
+  ks.forEach((k,n)=>items[k]={n:draft[k].n,u:draft[k].u,q:list[n].q,o:n,st:'p'});
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  queue['sent/'+id]={vendor:v.n,date:today(),items,by:S.name,t:Date.now(),w:1};
+  draft={};saveD();saveQ();closeSh();banner='✅ Wasooli ke liye save ho gaya';clearTimeout(bt);bt=setTimeout(()=>{banner='';paint()},4000);paint();sync();
+  if(pic)sharePic(v,list);
 }
 
 /* ---- paint ---- */
@@ -209,11 +270,11 @@ function paint(keep){
   let h=(banner?'<div class="ban">'+esc(banner)+'</div>':'')+(!online?'<div class="offb">📡 Internet nahi hai. Kaam jari rakhein'+(Object.keys(queue).length?' ('+Object.keys(queue).length+' changes save hain)':'')+'.</div>':'');
   if(!T.length)h+='<div class="empty"><big>🔒</big>Abhi koi section khula nahi.<br>Head se access mangwayen.</div>';
   else if(tab==='items')h+=pItems();else if(tab==='best')h+=pBest();else if(tab==='recv')h+=pRecv();else if(tab==='rec')h+=pRec();else if(tab==='vendor')h+=pVendor();
-  if(tab==='items'&&perm().send&&Object.keys(draft).length)h+='<button class="pb fab" onclick="openSend()">📤 Demand Bhejo ('+Object.keys(draft).length+')</button>';
+  if(tab==='items'&&(perm().send||perm().list)&&Object.keys(draft).length)h+='<button class="pb fab" onclick="openSend()">📤 Demand Bhejo ('+Object.keys(draft).length+')</button>';
   if(keep&&wasQ){const x=$('#q'),p=x?x.selectionStart:0;a.innerHTML=h;const y=$('#q');if(y){y.focus();try{y.setSelectionRange(p,p)}catch(e){}}}else a.innerHTML=h;
 }
 function pItems(){
-  const cs=(P&&P.cats)||[],sn=perm().send,pr=perm().rates;
+  const cs=(P&&P.cats)||[],sn=perm().send||perm().list,pr=perm().rates;
   let h=srch()+'<div class="chips"><button class="chip'+(cat?'':' on')+'" onclick="cat=\'\';paint()">Sab</button>'+cs.map((c,i)=>'<button class="chip'+(cat===String(i)?' on':'')+'" onclick="cat=\''+i+'\';paint()">'+esc((c.i||'')+' '+c.n)+'</button>').join('')+'</div>';
   let n=0;
   cs.forEach((c,i)=>{if(cat&&cat!==String(i))return;const its=(c.it||[]).filter(x=>inq(x.n,x.u,x.s,c.n));if(!its.length)return;
@@ -243,7 +304,7 @@ function pRec(){
   if(!rs.length)return h+'<div class="empty"><big>🗂️</big>'+(rdate?'Is date ka koi record nahi':'Koi record nahi')+'</div>';
   const sc={ok:['t-g','Theek'],df:['','Farq'],no:['t-r','Nahi aaya']};
   const card=(r,showV)=>'<div class="card"><div class="row">'+(showV?'<span class="vn" style="font-size:15px">'+esc(r.v||'-')+'</span>':'<b>'+fmt(r.rd||r.d)+'</b>')+'<span class="sub">'+(showV?fmt(r.rd||r.d):esc(r.v||'-'))+'</span></div><div class="sub">Demand: '+fmt(r.d)+(r.db?' • 📤 Demand by: '+esc(r.db):'')+(r.by?' • 👤 Wasool: '+esc(r.by):'')+'</div>'
-   +(r.it||[]).map(i=>{const c=sc[i.s]||sc.df;return '<div class="row" style="margin-top:8px"><div><b style="font-size:14px">'+esc(i.n)+'</b><div class="sub">'+esc(i.q||'-')+(i.r&&i.s!=='ok'?' ➜ '+esc(i.r):'')+(i.nt?' • '+esc(i.nt):'')+'</div></div><span class="tag '+c[0]+'">'+c[1]+'</span></div>'}).join('')+(r.nt?'<div class="sub" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--l)">📝 Note: '+esc(r.nt)+'</div>':'')+'</div>';
+   +(r.it||[]).map(i=>{const c=sc[i.s]||sc.df;return '<div class="row" style="margin-top:8px"><div><b style="font-size:14px">'+esc(i.n)+'</b><div class="sub">'+esc(i.q||'-')+(i.r&&i.r!==i.q?' ➜ <b style="color:var(--t)">Aaya: '+esc(i.r)+'</b>':'')+(i.nt?' • '+esc(i.nt):'')+'</div></div><span class="tag '+c[0]+'">'+c[1]+'</span></div>'}).join('')+(r.nt?'<div class="sub" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--l)">📝 Note: '+esc(r.nt)+'</div>':'')+'</div>';
   const g={};
   if(rmode==='d'){rs.forEach(r=>{const k=r.rd||r.d;(g[k]=g[k]||[]).push(r)});
     Object.keys(g).sort().reverse().forEach(k=>{h+='<div class="h">📅 '+fmt(k)+' • '+ago(k)+' ('+g[k].length+' vendor)</div>'+g[k].map(r=>{const x=Object.assign({},r);return card(x,true)}).join('')})}
@@ -260,7 +321,7 @@ function pRecv(){
     Pn.forEach(i=>{const a="'"+o.id+"','"+i.id+"'";
       h+='<div class="card"><b style="font-size:17px">'+esc(i.n)+'</b>'+(i.u?'<span class="ur">'+esc(i.u)+'</span>':'')+'<div class="sub" style="font-size:14px">Mangwaya: <b style="color:var(--t);font-size:16px">'+esc(i.q||'—')+'</b></div><div class="btns"><button class="b-ok" onclick="ok('+a+')">✅ OK</button><button class="b-df" onclick="openRv('+a+')">✏️ Kam/Zyada</button><button class="b-no" onclick="no('+a+')">❌ Nahi</button></div></div>'});
     if(D.length){h+='<div class="h">✅ WASOOL HO CHUKA ('+D.length+')</div>';
-      D.forEach(i=>{const a="'"+o.id+"','"+i.id+"'",s=i.st==='ok'?'✅ Theek aaya':i.st==='no'?'❌ Nahi aaya':'✏️ Aaya: '+esc(i.rv);
+      D.forEach(i=>{const a="'"+o.id+"','"+i.id+"'",s=i.st==='ok'?'✅ Theek aaya'+(i.rv&&i.rv!==i.q?' • Aaya: '+esc(i.rv):''):i.st==='no'?'❌ Nahi aaya':'✏️ Aaya: '+esc(i.rv);
         h+='<div class="card"><div class="row" style="align-items:center"><div><b>'+esc(i.n)+'</b><div class="sub">'+s+(i.nt?' • 📝 '+esc(i.nt):'')+(i.by?' • 👤 '+esc(i.by):'')+'</div></div>'+((i.by==='Head'||i.by==='Malik')?'':'<button class="undo" onclick="undo('+a+')">↩ Wapas</button>')+'</div></div>'})}
     return h}
   const FD=J('tm_fin',{}),td=today();let fdc=0;
