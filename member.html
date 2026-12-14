@@ -84,9 +84,11 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const J=(k,d)=>{try{return JSON.parse(LS.get(k))||d}catch(e){return d}};
 const qs=new URLSearchParams(location.search);
-let DB=(qs.get('db')||LS.get('tm_db')||'').trim().replace(/\/+$/,'');
-let CODE=(qs.get('c')||LS.get('tm_code')||'').trim().toUpperCase();
-if(qs.get('db'))LS.set('tm_db',DB);
+const DEFAULT_DB='https://ratebook-93125-default-rtdb.firebaseio.com';
+const CK={get(k){try{const m=document.cookie.match(new RegExp('(?:^|; )'+k+'=([^;]*)'));return m?decodeURIComponent(m[1]):null}catch(e){return null}},set(k,v){try{document.cookie=k+'='+encodeURIComponent(v)+';max-age=63072000;path=/;SameSite=Lax'}catch(e){}}};
+let DB=(qs.get('db')||LS.get('tm_db')||CK.get('tm_db')||DEFAULT_DB).trim().replace(/\/+$/,'');
+let CODE=(qs.get('c')||LS.get('tm_code')||CK.get('tm_code')||'').trim().toUpperCase();
+LS.set('tm_db',DB);CK.set('tm_db',DB);
 if(qs.get('db')||qs.get('c'))try{history.replaceState(null,'',location.pathname)}catch(e){}
 let S=null,P=J('tm_pub',null),view='login',tab='',curO=null,rsub='p',rmode='d',rdate='',cat='0',q='',online=true,busy=false,lastOk=null,loginErr='',banner='',bt=null,seen=null,timer=null,pt=0,sheet=null,lastHB=0;
 let queue=J('tm_q',{}),draft=J('tm_draft',{});
@@ -123,14 +125,16 @@ async function sync(force){
   busy=false;paintBg();
 }
 async function login(c){
-  CODE=String(c||'').trim().toUpperCase();loginErr='';
-  {const cs=J('tm_s',null);if(cs&&cs.name&&DB&&LS.get('tm_code')===CODE){S=cs;seen=null;view='main';overlay();paint();start();sync(true);return}}
+  c=String(c||'').trim();
+  if(/^https?:\/\//i.test(c)){try{const u=new URL(c);const d=u.searchParams.get('db');if(d){DB=d.trim().replace(/\/+$/,'');LS.set('tm_db',DB);CK.set('tm_db',DB)}c=u.searchParams.get('c')||''}catch(e){c=''}}
+  CODE=c.toUpperCase();loginErr='';
+  {const cs=J('tm_s',null);if(cs&&cs.name&&DB&&(LS.get('tm_code')||CK.get('tm_code'))===CODE){S=cs;seen=null;view='main';overlay();paint();start();sync(true);return}}
   view='login';paint();
-  if(!DB)return fail('Ye link purana hai. Head se naya link mangwayen.');
+  if(!DB)return fail('Setup nahi mila. Code ya Head ka poora link yahan paste karein.');
   if(CODE.length<4)return fail('Apna code likhein.');
   try{const d=await api(CODE);if(!d||!d.name)return fail('Ye code sahi nahi hai. Dobara check karein.');
-    LS.set('tm_code',CODE);S=d;seen=null;view='main';overlay();detectNew();paint();start();sync(true)}
-  catch(e){const c=J('tm_s',null);if(c&&c.name&&LS.get('tm_code')===CODE){S=c;view='main';online=false;overlay();paint();start()}else fail('Internet check karein, phir dobara koshish karein.')}
+    LS.set('tm_code',CODE);CK.set('tm_code',CODE);S=d;seen=null;view='main';overlay();detectNew();paint();start();sync(true)}
+  catch(e){const c=J('tm_s',null);if(c&&c.name&&(LS.get('tm_code')||CK.get('tm_code'))===CODE){S=c;view='main';online=false;overlay();paint();start()}else fail('Internet check karein, phir dobara koshish karein.')}
 }
 function fail(m){loginErr=m;paint()}
 function logout(){['tm_code','tm_q','tm_pub','tm_draft','tm_s'].forEach(LS.del);queue={};draft={};S=null;P=null;CODE='';view='login';clearInterval(timer);paint()}
@@ -285,7 +289,7 @@ function paint(keep){
   const wasQ=!!(document.activeElement&&document.activeElement.id==='q');
   paintTop();const a=$('#app'),nv=$('#nav');
   if(view==='login'){nv.style.display='none';
-    a.innerHTML='<div class="login"><big>👥</big><h1>Team</h1><p>Apna code likhein jo Head ne diya hai</p><input class="in code" id="cd" maxlength="10" autocomplete="off" autocapitalize="characters" placeholder="CODE" value="'+esc(CODE)+'" onkeydown="if(event.key===\'Enter\')login(this.value)"><button class="pb" onclick="login($(\'#cd\').value)">Shuru Karo ✅</button>'+(loginErr?'<div class="err">'+esc(loginErr)+'</div>':'')+'</div>';return}
+    a.innerHTML='<div class="login"><big>👥</big><h1>Team</h1><p>Apna code likhein jo Head ne diya hai</p><input class="in code" id="cd" maxlength="300" autocomplete="off" autocapitalize="characters" placeholder="CODE" value="'+esc(CODE)+'" onkeydown="if(event.key===\'Enter\')login(this.value)"><button class="pb" onclick="login($(\'#cd\').value)">Shuru Karo ✅</button>'+(loginErr?'<div class="err">'+esc(loginErr)+'</div>':'')+'</div>';return}
   if(view==='gone'||!S){nv.style.display='none';a.innerHTML='<div class="empty"><big>🔒</big>Head ne aap ki access rok di hai.<br><button class="pb" onclick="logout()">Naya code daalein</button></div>';return}
   const T=tabs();if(!tab||!T.some(t=>t[0]===tab))tab=T.length?T[0][0]:'';
   const pend=orders().reduce((n,o)=>n+o.items.filter(isP).length,0);
