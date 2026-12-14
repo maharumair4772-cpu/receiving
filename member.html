@@ -296,7 +296,19 @@ function paint(keep){
   else if(tab==='items')h+=pItems();else if(tab==='list')h+=pList();else if(tab==='best')h+=pBest();else if(tab==='recv')h+=pRecv();else if(tab==='rec')h+=pRec();else if(tab==='vendor')h+=pVendor();
   if(tab==='items'&&(perm().send||perm().list)&&Object.keys(draft).length)h+='<button class="pb fab" onclick="setTab(\'list\')">🛒 List Dekhein ('+Object.keys(draft).length+')</button>';
   if(keep&&wasQ){const x=$('#q'),p=x?x.selectionStart:0;a.innerHTML=h;const y=$('#q');if(y){y.focus();try{y.setSelectionRange(p,p)}catch(e){}}}else a.innerHTML=h;
+  if(tab==='recv')setTimeout(markSeen,0);
 }
+/* Head ko batao ke demand screen par aa gayi */
+function markSeen(){
+  if(view!=='main'||tab!=='recv'||document.hidden||!S||!perm().recv)return;
+  let n=0;
+  for(const id in (S.orders||{})){
+    const o=S.orders[id],c=Object.keys(o.items||{}).length;
+    if(c&&!(o.seen&&o.seen.n>=c)){queue['orders/'+id+'/seen']={n:c,t:Date.now()};n++;}
+  }
+  if(n){saveQ();overlay();sync();}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(markSeen,0)});
 function pItems(){
   const cs=(P&&P.cats)||[],sn=perm().send||perm().list,pr=perm().rates;
   let h=srch()+'<div class="chips"><button class="chip'+(cat?'':' on')+'" onclick="cat=\'\';paint()">Sab</button>'+cs.map((c,i)=>'<button class="chip'+(cat===String(i)?' on':'')+'" onclick="cat=\''+i+'\';paint()">'+esc((c.i||'')+' '+c.n)+'</button>').join('')+'</div>';
