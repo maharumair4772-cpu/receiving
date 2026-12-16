@@ -472,7 +472,7 @@ const btn=(text,bg,fn)=>{const b=el('button','width:100%;padding:13px;border:0;b
 window.billOpen=function(oid,canAdd){
   const w=el('div','position:fixed;inset:0;z-index:99999;background:#0d1512;color:#fff;overflow:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 14px 24px');
   const msg=el('div','margin:10px 0;text-align:center;opacity:.85'),list=el('div');
-  w.append(el('h3','margin:0','📎 Bill ki picture'));
+  w.id='billw';w.append(el('h3','margin:0','📎 Bill ki picture'));
   if(canAdd){
     const add=(label,cam)=>{const i=el('input','display:none');i.type='file';i.accept='image/*';if(cam)i.capture='environment';
       i.onchange=async()=>{const f=i.files[0];i.value='';if(!f)return;msg.textContent='Picture save ho rahi hai...';
@@ -506,6 +506,25 @@ window.billOpen=function(oid,canAdd){
 };
 addEventListener('online',flush);setTimeout(flush,4000);
 })();
+</script>
+<script>
+/* Phone ka Back: pehle popup band, phir order/category se wapas, phir Items tab */
+function handleBack(){
+  const b=document.getElementById('billw');if(b){b.remove();return true}
+  if(view==='login')return false;
+  if($('#sw').classList.contains('on')){closeSh();return true}
+  if(curO){back();return true}
+  if(q){q='';paint();return true}
+  if(tab==='items'&&cat!==''){cat='';paint();return true}
+  if(tab!=='items'){setTab('items');return true}
+  return false;
+}
+try{
+  const arm=()=>{if(!history.state||!history.state.app)history.pushState({app:1},'')};
+  history.replaceState({base:1},'');arm();
+  addEventListener('click',arm,true);
+  addEventListener('popstate',()=>{if(handleBack())arm();else history.back()});
+}catch(e){}
 </script>
 </body>
 </html>
