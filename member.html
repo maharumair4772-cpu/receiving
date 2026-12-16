@@ -84,7 +84,8 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const J=(k,d)=>{try{return JSON.parse(LS.get(k))||d}catch(e){return d}};
 const qs=new URLSearchParams(location.search);
-let DB=(qs.get('db')||LS.get('tm_db')||'').trim().replace(/\/+$/,'');
+const DEF_DB='https://ratebook-93125-default-rtdb.firebaseio.com';   /* link purana ho ya browser saaf ho jaye, sirf code se chale */
+let DB=(qs.get('db')||LS.get('tm_db')||DEF_DB).trim().replace(/\/+$/,'');
 let CODE=(qs.get('c')||LS.get('tm_code')||'').trim().toUpperCase();
 if(qs.get('db'))LS.set('tm_db',DB);
 if(qs.get('db')||qs.get('c'))try{history.replaceState(null,'',location.pathname)}catch(e){}
@@ -406,9 +407,10 @@ function pRecv(){
       D.forEach(i=>{const a="'"+o.id+"','"+i.id+"'",s=i.st==='ok'?'✅ Theek aaya'+(i.rv&&i.rv!==i.q?' • Aaya: '+esc(i.rv):''):i.st==='no'?'❌ Nahi aaya':'✏️ Aaya: '+esc(i.rv);
         h+='<div class="card"><div class="row" style="align-items:center"><div><b>'+esc(i.n)+'</b><div class="sub">'+s+(i.nt?' • 📝 '+esc(i.nt):'')+(i.by?' • 👤 '+esc(i.by):'')+'</div></div>'+((i.by===S.name&&mine)?'<button class="undo" onclick="undo('+a+')">↩ Wapas</button>':'')+'</div></div>'})}
     return h}
-  const FD=J('tm_fin',{}),td=today();let fdc=0;
-  os.forEach(o=>{if(!o.items.some(isP)&&!FD[o.id]){FD[o.id]=td;fdc=1}});if(fdc)LS.set('tm_fin',JSON.stringify(FD));
-  const open=os.filter(o=>o.items.some(isP)),fin=os.filter(o=>!o.items.some(isP)&&FD[o.id]===td);
+  const td=today();
+  /* mukammal order sirf usi din dikhe jis din wasool hua (data se, browser ki yaad se nahi) */
+  const cday=o=>{let m=0;o.items.forEach(i=>{if(i.t>m)m=+i.t});if(m>1e12){const d=new Date(m);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}return String(o.date||'').slice(0,10)};
+  const open=os.filter(o=>o.items.some(isP)),fin=os.filter(o=>!o.items.some(isP)&&cday(o)===td);
   const pend=open.reduce((n,o)=>n+o.items.filter(isP).length,0);
   h+='<div class="card" style="background:var(--g);color:#fff;text-align:center"><b style="font-size:26px">'+pend+'</b><div style="font-size:12px;opacity:.85">Baqi items • '+open.length+' orders</div></div>';
   h+='<button class="pb" style="background:var(--c);color:var(--ac);border:2px dashed var(--ac);margin:0 0 12px" onclick="openEx()">➕ Bina Demand Ka Maal Likho</button>';
