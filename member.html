@@ -383,7 +383,7 @@ function pRec(){
    +'<div class="fr"><button class="dbtn'+(rdate?' on':'')+'" onclick="openDate()"><span>📅 '+(rdate?fmt(rdate):'Date chuniye')+'</span><span>▾</span></button><button class="abtn'+(rdate?'':' on')+'" onclick="setDate(\'\')">All</button></div>';
   if(!rs.length)return h+'<div class="empty"><big>🗂️</big>'+(rdate?'Is date ka koi record nahi':'Koi record nahi')+'</div>';
   const sc={ok:['t-g','Theek'],df:['','Farq'],no:['t-r','Nahi aaya']};
-  const card=(r,showV)=>'<div class="card"><div class="row">'+(showV?'<span class="vn" style="font-size:15px">'+esc(r.v||'-')+'</span>':'<b>'+fmt(r.rd||r.d)+'</b>')+'<span class="sub">'+(showV?fmt(r.rd||r.d):esc(r.v||'-'))+'</span></div><div class="sub">Demand: '+fmt(r.d)+(r.db?' • 📤 Demand by: '+esc(r.db):'')+(r.by?' • 👤 Wasool: '+esc(r.by):'')+'</div>'
+  const card=(r,showV)=>'<div class="card"><div class="row">'+(showV?'<span class="vn" style="font-size:15px">'+esc(r.v||'-')+'</span>':'<b>'+fmt(r.rd||r.d)+'</b>')+'<span class="sub">'+(showV?fmt(r.rd||r.d):esc(r.v||'-'))+'</span></div>'+(r.id?'<button class="chip" style="margin:6px 0" onclick="billOpen(\''+r.id+'\',false)">📎 Bill dekhein</button>':'')+'<div class="sub">Demand: '+fmt(r.d)+(r.db?' • 📤 Demand by: '+esc(r.db):'')+(r.by?' • 👤 Wasool: '+esc(r.by):'')+'</div>'
    +(r.it||[]).map(i=>{const c=sc[i.s]||sc.df;return '<div class="row" style="margin-top:8px"><div><b style="font-size:14px">'+esc(i.n)+'</b><div class="sub">'+esc(i.q||'-')+(i.r&&i.r!==i.q?' ➜ <b style="color:var(--t)">Aaya: '+esc(i.r)+'</b>':'')+(i.nt?' • '+esc(i.nt):'')+'</div></div><span class="tag '+c[0]+'">'+c[1]+'</span></div>'}).join('')+(r.nt?'<div class="sub" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--l)">📝 Note: '+esc(r.nt)+'</div>':'')+'</div>';
   const g={};
   if(rmode==='d'){rs.forEach(r=>{const k=r.rd||r.d;(g[k]=g[k]||[]).push(r)});
@@ -398,6 +398,7 @@ function pRecv(){
     const Pn=o.items.filter(isP),D=o.items.filter(i=>!isP(i));
     h+='<button class="back" onclick="back()">← Wapas</button><div style="margin:0 2px 10px"><b style="font-size:19px">'+esc(o.vendor)+'</b><div class="sub">'+fmt(o.date)+' • '+ago(o.date)+' • '+Pn.length+' baqi</div></div>';
     const lo=lkOther(o.id),mine=lkMine(o.id);
+    h+='<button class="pb" style="margin:0 0 10px;background:#1565C0;color:#fff" onclick="billOpen(\''+o.id+'\',true)">📎 Bill Ki Picture</button>';
     if(Pn.length&&lo)h+='<div class=\"card\" style=\"background:#FFF3E0;color:#BF360C;text-align:center\"><b>🔒 '+esc(lo.n||'Doosra member')+' wasool kar raha hai</b><div class=\"sub\" style=\"color:#BF360C\">Un ke baad aap kar sakte hain</div></div>';
     else if(Pn.length&&!mine)h+='<div class=\"sub\" style=\"text-align:center;margin:6px\">⏳ Check ho raha hai...</div>';
     if(!Pn.length)h+='<div class=\"empty\"><big>🎉</big>Is order ka sab maal wasool ho gaya</div>';
@@ -425,6 +426,73 @@ function pRecv(){
 }
 if(CODE&&DB)login(CODE);else paint();
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+<script>
+/* ===== Bill ki picture: choti kar ke, app ke data se alag save hoti hai ===== */
+(function(){
+const base=()=>(typeof DB!=='undefined'&&typeof DB==='string'?DB:(typeof CL!=='undefined'&&CL.db)||CDB).replace(/\/+$/,'');
+let idb=null;
+const open=()=>idb||(idb=new Promise((ok,no)=>{const r=indexedDB.open('rb_bills',1);r.onupgradeneeded=()=>r.result.createObjectStore('p',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
+const tx=async(mode,fn)=>{const d=await open();return new Promise((ok,no)=>{const t=d.transaction('p',mode),r=fn(t.objectStore('p'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})};
+const all=()=>tx('readonly',s=>s.getAll()).catch(()=>[]);
+const put=x=>tx('readwrite',s=>s.put(x));
+const del=id=>tx('readwrite',s=>s.delete(id));
+async function net(oid,id,method,body){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
+  try{const r=await fetch(base()+'/rb/B_'+oid+(id?'/'+id:'')+'.json',{method:method||'GET',body:body&&JSON.stringify(body),signal:c.signal,cache:'no-store'});
+    if(!r.ok)throw 0;return await r.json();}finally{clearTimeout(t)}
+}
+let busy=false;
+async function flush(){
+  if(busy)return;busy=true;
+  for(const x of await all()){if(x.up)continue;try{await net(x.oid,x.id,'PUT',{d:x.d,t:x.t});x.up=1;await put(x)}catch(e){}}
+  busy=false;
+}
+/* lambi taraf 1100px, andaz an 60-150 KB */
+function shrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{let max=1100,q=.55,out;do{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+      const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);max*=.85;q-=.05}while(out.length>200000&&q>.3);
+    URL.revokeObjectURL(u);ok(out)};
+  im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u})}
+const el=(tag,css,text)=>{const e=document.createElement(tag);e.style.cssText=css||'';if(text)e.textContent=text;return e};
+const btn=(text,bg,fn)=>{const b=el('button','width:100%;padding:13px;border:0;border-radius:12px;font-weight:700;font-size:15px;margin-top:8px;color:#fff;background:'+bg,text);b.type='button';b.onclick=fn;return b};
+window.billOpen=function(oid,canAdd){
+  const w=el('div','position:fixed;inset:0;z-index:99999;background:#0d1512;color:#fff;overflow:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 14px 24px');
+  const msg=el('div','margin:10px 0;text-align:center;opacity:.85'),list=el('div');
+  w.append(el('h3','margin:0','📎 Bill ki picture'));
+  if(canAdd){
+    const add=(label,cam)=>{const i=el('input','display:none');i.type='file';i.accept='image/*';if(cam)i.capture='environment';
+      i.onchange=async()=>{const f=i.files[0];i.value='';if(!f)return;msg.textContent='Picture save ho rahi hai...';
+        try{const x={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),oid,d:await shrink(f),t:Date.now(),up:0};await put(x);await flush();draw()}
+        catch(e){msg.textContent='Picture save nahi hui. Dobara koshish karein.'}};
+      w.append(i,btn(label,'#0B7A4B',()=>i.click()))};
+    add('📷 Camera se photo lein',true);add('🖼️ Gallery se chunein',false);
+  }
+  w.append(msg,list,btn('Band karein','#44514c',()=>w.remove()));document.body.append(w);
+  async function draw(){
+    msg.textContent='Load ho raha hai...';
+    const mine=(await all()).filter(x=>x.oid===oid),map={};let off=false;
+    try{const have=await net(oid,'','GET')||{};
+      for(const id in have)map[id]={id,oid,d:have[id].d,t:have[id].t,up:1};
+      for(const x of mine)if(x.up&&!have[x.id])await del(x.id).catch(()=>{});
+      for(const id in map)await put(map[id]).catch(()=>{});
+    }catch(e){off=true;mine.forEach(x=>map[x.id]=x)}
+    mine.forEach(x=>{if(!x.up)map[x.id]=x});
+    const L=Object.values(map).sort((a,b)=>a.t-b.t);list.textContent='';
+    msg.textContent=L.length?(off?'Net nahi: sirf is phone wali pictures':L.length+' picture • bari karne ke liye dabayein'):(off?'Net nahi, picture load nahi ho saki':'Abhi koi bill picture nahi');
+    L.forEach(x=>{if(String(x.d).indexOf('data:image/')!==0)return;
+      const box=el('div','margin-bottom:14px'),im=el('img','width:100%;border-radius:10px;display:block');im.src=x.d;
+      im.onclick=()=>{im.style.width=im.style.width==='100%'?'220%':'100%'};
+      const s=el('div','overflow:auto');s.append(im);
+      box.append(s,el('div','font-size:12px;opacity:.7;margin-top:4px',new Date(x.t).toLocaleString('en-GB')+(x.up?'':' • ⏳ upload baqi')));
+      if(canAdd)box.append(btn('🗑️ Ye picture hatayein','#8a2c2c',async()=>{if(!confirm('Ye bill picture delete karni hai?'))return;
+        try{if(x.up)await net(oid,x.id,'DELETE');await del(x.id);draw()}catch(e){msg.textContent='Delete ke liye net chahiye'}}));
+      list.append(box)});
+  }
+  flush().then(draw);
+};
+addEventListener('online',flush);setTimeout(flush,4000);
+})();
 </script>
 </body>
 </html>
